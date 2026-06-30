@@ -1,0 +1,47 @@
+# PipelineForge — Sources Configuration
+# Define lead sources to scrape. Each source has selectors for fields,
+# pagination strategy, and throttle settings.
+
+sources:
+  - id: "example_directory"
+    name: "Example Startup Directory"
+    type: "bs4"  # Use bs4 for static HTML, playwright for JS-rendered
+    url: "https://example.com/startups"
+    schedule: "0 8 * * 1-5"  # Cron: weekdays at 8am
+    selectors:
+      lead_container: "div.startup-card"
+      name: "h3.startup-name a"
+      email: "span.startup-email"
+      phone: "span.startup-phone"
+      company_name: "h2.company-name"
+      company_website: "a.company-website"
+      job_title: "p.job-title"
+      location: "span.location"
+    pagination:
+      type: "next_button"
+      selector: "a.pagination-next"
+      max_pages: 10
+    throttle:
+      min_delay: 3.0
+      max_concurrent: 2
+    enabled: false  # Set to true and update URL when deploying
+
+  - id: "js_rendered_listing"
+    name: "JS-Rendered Listing Site"
+    type: "playwright"  # Playwright handles JavaScript-rendered content
+    url: "https://example-js.com/companies"
+    schedule: "0 6,18 * * 1-5"  # Twice daily on weekdays
+    selectors:
+      lead_container: "div[data-testid='company-card']"
+      name: "[data-field='founder-name']"
+      email: "[data-field='email']"
+      company_name: "[data-field='company-name']"
+      company_website: "a[data-field='website']"
+    pagination:
+      type: "url_param"
+      url_param: "page"
+      max_pages: 5
+    throttle:
+      min_delay: 5.0
+      max_concurrent: 1
+    enabled: false

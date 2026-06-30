@@ -1,0 +1,33 @@
+# PipelineForge — Pipeline Configuration
+# Global settings for the lead scraping pipeline.
+
+pipeline:
+  run_id_prefix: "pl-"
+  data_dir: "./data"
+  db_path: "./db/pipeline.db"
+
+  crm:
+    primary: "hubspot"  # hubspot or salesforce
+    hubspot:
+      api_token_env: "HUBSPOT_API_TOKEN"
+    salesforce:
+      username_env: "SF_USERNAME"
+      password_env: "SF_PASSWORD"
+      token_env: "SF_SECURITY_TOKEN"
+
+  dedup:
+    fuzzy_threshold_high: 92.0
+    fuzzy_threshold_medium: 75.0
+    exact_match_fields:
+      - email
+      - phone
+    blocking_keys:
+      - email_hash
+      - phone_hash
+      - domain_hash
+      - name_bigram
+
+  monitoring:
+    health_port: 9100
+    log_level: "INFO"
+    # alert_email: "ops@pipelineforge.dev"

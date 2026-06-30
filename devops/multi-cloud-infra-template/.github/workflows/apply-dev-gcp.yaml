@@ -1,0 +1,46 @@
+name: "Apply Dev — GCP"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "environments/dev/gcp/**"
+      - "modules/gcp/**"
+      - "*.tf"
+      - "*.tfvars"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  apply-gcp:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+
+      - name: Terraform Init
+        working-directory: environments/dev/gcp
+        run: terraform init -reconfigure
+
+      - name: Terraform Apply
+        working-directory: environments/dev/gcp
+        run: terraform apply -auto-approve -input=false 2>&1 | tee apply_output.txt
+
+      - name: Post-apply summary
+        run: |
+          echo "## ✅ GCP Dev environment updated" >> $GITHUB_STEP_SUMMARY
+          echo "Auto-applied on merge to \`main\`" >> $GITHUB_STEP_SUMMARY

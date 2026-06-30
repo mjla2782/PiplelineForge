@@ -1,0 +1,14 @@
+# Checkov config — IaC security scanning
+# Fails the build on CRITICAL and HIGH findings
+
+skip-check:
+  # CKV_AWS_126: Ensure detailed monitoring is enabled — optional, not required
+  - CKV_AWS_126
+  # CKV_AWS_79: Ensure Instance Metadata Service Version 1 disabled — handled by launch template defaults
+  - CKV_AWS_79
+
+quiet: true
+compact: true
+framework:
+  - terraform
+  - secrets

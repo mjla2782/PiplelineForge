@@ -1,0 +1,25 @@
+[Unit]
+Description=PipelineForge Lead Pipeline
+Documentation=https://github.com/pipelineforge/lead-pipeline
+After=network.target
+
+[Service]
+Type=simple
+User=pipeline
+Group=pipeline
+WorkingDirectory=/opt/lead-pipeline
+EnvironmentFile=-/etc/pipeline/secrets.env
+ExecStart=/usr/bin/python3 -m pipeline.orchestrator
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

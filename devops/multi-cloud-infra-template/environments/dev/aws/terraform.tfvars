@@ -1,0 +1,11 @@
+environment           = "dev"
+region                = "us-east-1"
+vpc_cidr              = "10.0.0.0/16"
+az_count              = 2
+single_nat_gateway    = true
+enable_flow_logs      = true
+enable_vpc_endpoints  = false
+instance_type         = "t3.medium"
+asg_min_size          = 1
+asg_max_size          = 3
+asg_desired_capacity  = 1

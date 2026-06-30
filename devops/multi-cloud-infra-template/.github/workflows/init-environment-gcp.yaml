@@ -1,0 +1,68 @@
+name: "Init Environment — GCP"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to initialize"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+        default: dev
+      gcp_region:
+        description: "GCP region for state backend"
+        type: string
+        default: us-central1
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  init-gcp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Create GCS State Bucket
+        run: |
+          BUCKET="tfstate-pf-${{ inputs.environment }}-gcp-$(openssl rand -hex 4)"
+          echo "STATE_BUCKET=$BUCKET" >> $GITHUB_ENV
+          if ! gsutil ls "gs://$BUCKET" 2>/dev/null; then
+            gsutil mb -l ${{ inputs.gcp_region }} "gs://$BUCKET"
+            gsutil versioning set on "gs://$BUCKET"
+            gsutil uniformbucketlevelaccess set on "gs://$BUCKET"
+          fi
+
+      - name: Generate backend config
+        run: |
+          mkdir -p environments/${{ inputs.environment }}/gcp
+          cat > environments/${{ inputs.environment }}/gcp/backend.hcl << EOF
+          bucket = "${{ env.STATE_BUCKET }}"
+          prefix = "terraform/state"
+          EOF
+
+      - name: Commit and Push backend config
+        run: |
+          git config user.name "pipelineforge-bot"
+          git config user.email "bot@pipelineforge.io"
+          git add environments/${{ inputs.environment }}/gcp/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: init ${{ inputs.environment }} GCP state backend"
+            git push
+          fi
+
+      - name: Summary
+        run: |
+          echo "## ✅ GCP Environment initialized" >> $GITHUB_STEP_SUMMARY
+          echo "- **Bucket**: \`${{ env.STATE_BUCKET }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Region**: ${{ inputs.gcp_region }}" >> $GITHUB_STEP_SUMMARY

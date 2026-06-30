@@ -1,0 +1,101 @@
+name: "Init Environment — Azure"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to initialize"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+        default: dev
+      azure_location:
+        description: "Azure region for state backend"
+        type: string
+        default: eastus2
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  init-azure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create Azure Storage State Backend
+        run: |
+          SUFFIX=$(openssl rand -hex 4)
+          RG_NAME="tfstate-pf-${{ inputs.environment }}-rg"
+          SA_NAME="tfstatepf${SUFFIX}"
+          CONTAINER_NAME="tfstate"
+
+          echo "STATE_RG=$RG_NAME" >> $GITHUB_ENV
+          echo "STATE_SA=$SA_NAME" >> $GITHUB_ENV
+
+          # Create resource group if not exists
+          if ! az group show --name "$RG_NAME" 2>/dev/null; then
+            az group create \
+              --name "$RG_NAME" \
+              --location ${{ inputs.azure_location }}
+          fi
+
+          # Create storage account if not exists
+          if ! az storage account show --name "$SA_NAME" --resource-group "$RG_NAME" 2>/dev/null; then
+            az storage account create \
+              --name "$SA_NAME" \
+              --resource-group "$RG_NAME" \
+              --location ${{ inputs.azure_location }} \
+              --sku Standard_LRS \
+              --encryption-services blob
+          fi
+
+          # Create container if not exists
+          CONNECTION_STRING=$(az storage account show-connection-string \
+            --name "$SA_NAME" \
+            --resource-group "$RG_NAME" \
+            --query connectionString -o tsv)
+          if ! az storage container show --name "$CONTAINER_NAME" \
+            --connection-string "$CONNECTION_STRING" 2>/dev/null; then
+            az storage container create \
+              --name "$CONTAINER_NAME" \
+              --connection-string "$CONNECTION_STRING"
+          fi
+
+      - name: Generate backend config
+        run: |
+          mkdir -p environments/${{ inputs.environment }}/azure
+          cat > environments/${{ inputs.environment }}/azure/backend.hcl << EOF
+          resource_group_name  = "${{ env.STATE_RG }}"
+          storage_account_name = "${{ env.STATE_SA }}"
+          container_name       = "tfstate"
+          key                  = "terraform.tfstate"
+          EOF
+
+      - name: Commit and Push backend config
+        run: |
+          git config user.name "pipelineforge-bot"
+          git config user.email "bot@pipelineforge.io"
+          git add environments/${{ inputs.environment }}/azure/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: init ${{ inputs.environment }} Azure state backend"
+            git push
+          fi
+
+      - name: Summary
+        run: |
+          echo "## ✅ Azure Environment initialized" >> $GITHUB_STEP_SUMMARY
+          echo "- **Resource Group**: \`${{ env.STATE_RG }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Storage Account**: \`${{ env.STATE_SA }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Region**: ${{ inputs.azure_location }}" >> $GITHUB_STEP_SUMMARY

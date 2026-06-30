@@ -1,0 +1,47 @@
+name: "Apply Dev — Auto on Merge"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "environments/dev/**"
+      - "modules/**"
+      - "global/**"
+      - "*.tf"
+      - "*.tfvars"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-actions-oidc
+          aws-region: us-east-1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.5
+
+      - name: Terraform Init
+        working-directory: environments/dev/aws
+        run: terraform init -reconfigure
+
+      - name: Terraform Apply
+        working-directory: environments/dev/aws
+        run: terraform apply -auto-approve -input=false 2>&1 | tee apply_output.txt
+
+      - name: Post-apply summary
+        run: |
+          echo "## ✅ Dev environment updated" >> $GITHUB_STEP_SUMMARY
+          echo "Auto-applied on merge to \`main\`" >> $GITHUB_STEP_SUMMARY
