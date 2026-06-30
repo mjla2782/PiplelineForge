@@ -1,0 +1,35 @@
+{
+  "name": "mppn",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "ts-node src/index.ts",
+    "build": "tsc",
+    "serve": "node dist/index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "@types/pg": "^8.20.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@notionhq/client": "^5.22.0",
+    "@types/marked": "^5.0.2",
+    "axios": "^1.18.1",
+    "bullmq": "^5.79.2",
+    "dotenv": "^17.4.2",
+    "fastify": "^5.9.0",
+    "gray-matter": "^4.0.3",
+    "ioredis": "^5.11.1",
+    "marked": "^18.0.5",
+    "pg": "^8.22.0",
+    "zod": "^4.4.3"
+  }
+}
